@@ -49,6 +49,17 @@
     color:#fff !important;
     text-shadow: 0 0 4px #000;
   }
+  /* ★ 新增：220V灯带开关按钮样式 */
+  .btn-relay {
+    grid-column: 1 / -1;   /* 占满一整行 */
+    background:#444 !important;
+    color:#fff !important;
+    font-weight:bold;
+    font-size:18px;
+  }
+  .btn-relay.on {
+    background:#00a040 !important;
+  }
   /* 提示信息 */
   #hint {
     color:#ffaa00;
@@ -82,6 +93,9 @@
   <button class="btn-breath" onclick="sendBreath()">呼吸灯</button>
   <button class="btn-rainbow" onclick="sendRainbow()">彩虹</button>
   <button onclick="sendRGB('0,0,0')" style="background:#333;" id="offButton">关灯</button>
+
+  <!-- ★ 新增：220V灯带开关 -->
+  <button class="btn-relay" id="relayBtn" onclick="toggleRelay()">220V灯带：关</button>
 </div>
 <div id="hint"></div>
 </div>
@@ -108,12 +122,11 @@
 
   const statusDom = document.getElementById("status");
   const hintDom = document.getElementById("hint");
+  const relayBtn = document.getElementById("relayBtn");   // ★ 新增
 
   // ---------- 光标追踪 ----------
-  // 注意：只有"静态颜色按钮"才会更新 activeColorButton，
-  // 呼吸灯/彩虹/关灯按钮不覆盖，防止呼吸灯基色被错误覆盖
   let activeColorButton = null;
-  let lastColor = null;   // 最近一次有效的静态颜色（"R,G,B" 字符串）
+  let lastColor = null;
 
   function removeAllCursorClasses() {
     document.querySelectorAll('button').forEach(btn => {
@@ -131,7 +144,6 @@
     hintDom.innerText = text || "";
   }
 
-  // 给所有按钮绑光标显示，但只有 .color-btn 才更新 lastColor
   document.querySelectorAll('button').forEach(btn => {
     const handler = function() {
       setCursorToButton(this);
@@ -140,7 +152,7 @@
         if (c && c !== '0,0,0') {
           lastColor = c;
           activeColorButton = this;
-          setHint("");   // 清除提示
+          setHint("");
         }
       }
     };
@@ -156,9 +168,7 @@
     }
     client.publish(pub_topic, payload, {qos:1});
 
-    // 维护 lastColor
     if (payload === '0,0,0') {
-      // 关灯 → 清空有效颜色
       lastColor = null;
       setHint("已关灯，请先选颜色再点呼吸灯");
     } else {
@@ -167,7 +177,6 @@
     }
   }
 
-  // 呼吸灯：必须有有效颜色才能用
   function sendBreath() {
     if (!client.connected) {
       setHint("MQTT 未连接，请稍后重试");
@@ -190,9 +199,26 @@
     setHint("彩虹渐变");
   }
 
+  // ★ 新增：220V灯带开关切换
+  let relayOn = false;   // 上电默认关
+
+  function toggleRelay() {
+    if (!client.connected) {
+      setHint("MQTT 未连接，请稍后重试");
+      return;
+    }
+    relayOn = !relayOn;
+    const cmd = relayOn ? "RELAY_ON" : "RELAY_OFF";
+    client.publish(pub_topic, cmd, {qos:1});
+    relayBtn.classList.toggle("on", relayOn);
+    relayBtn.innerText = "220V灯带：" + (relayOn ? "开" : "关");
+    setHint("220V灯带已" + (relayOn ? "打开" : "关闭"));
+  }
+
   window.sendRGB = sendRGB;
   window.sendBreath = sendBreath;
   window.sendRainbow = sendRainbow;
+  window.toggleRelay = toggleRelay;
 
   // MQTT 状态
   client.on("connect", () => {
